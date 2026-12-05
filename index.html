@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open the lock: Shamir's secret sharing</title>
+<title>Open the lock</title>
 <style>
   :root {
     --blue: #003bae;
@@ -19,9 +19,10 @@
   }
   header { background: var(--blue); color: #fff; padding: 0.7em 1em; }
   header h1 { margin: 0; font-size: 1.35em; }
-  header p { margin: 0.15em 0 0; font-size: 0.8em; opacity: 0.85; }
   main { max-width: 46em; margin: 0 auto; padding: 1em; }
   .intro { margin: 0.2em 0 1em; }
+  .intro.first { margin-bottom: 0.2em; }
+  .formula.lead { font-size: 1.2em; margin: 0.3em 0 0.5em; }
   table.shares {
     border-collapse: collapse; margin: 0.4em auto 0.2em; font-size: 1.2em;
     background: var(--card); border: 2px solid #333;
@@ -29,6 +30,8 @@
   table.shares th, table.shares td { padding: 0.45em 1.2em; text-align: center; white-space: nowrap; }
   table.shares thead th { border-bottom: 1px solid #333; }
   table.shares th + th, table.shares td + td { border-left: 1px solid #333; }
+  .tools.center { justify-content: center; }
+  .tools.bottom { justify-content: center; margin-top: 1.4em; }
   .tools { margin: 1em 0 0.4em; display: flex; gap: 0.5em; flex-wrap: wrap; }
   button.tool {
     font: inherit; font-size: 0.9em; padding: 0.35em 0.9em; border-radius: 0.4em;
@@ -46,7 +49,7 @@
   /* ---------- the lock ---------- */
   .lockwrap { display: flex; flex-direction: column; align-items: center; margin: 2.8em 0 0.6em; }
   .shackle {
-    width: 13em; height: 5.5em; position: relative; z-index: 0;
+    width: 13em; height: 6.4em; position: relative; z-index: 0;
     transition: transform 0.6s cubic-bezier(.3,1.6,.5,1);
   }
   .shackle svg { width: 100%; height: 100%; display: block; }
@@ -78,29 +81,26 @@
   }
   .wheel::before { top: 2.75em; }
   .wheel::after { top: 5.55em; }
-  .arrows { display: flex; gap: 0.5em; margin-top: 0.4em; }
-  .arrows button {
-    width: 3.3em; font-size: 1em; padding: 0.15em 0; border-radius: 0.35em;
-    border: 1px solid #999; background: #fff; cursor: pointer;
-  }
   .status { text-align: center; font-size: 1.15em; min-height: 1.6em; margin-top: 0.6em; }
   .status.ok { color: #0a7a2a; font-weight: bold; }
-  footer { max-width: 46em; margin: 0 auto; padding: 0 1em 2em; font-size: 0.8em; color: #555; }
 </style>
 </head>
 <body>
 <header>
   <h1>Open the lock</h1>
-  <p>Secrets of Messages: Coding Theory and Cryptography</p>
 </header>
 
 <main>
-  <p class="intro">
+  <p class="intro first">
     The lock has a four-digit code, split into two blocks of two digits. Each block
-    is the secret <i>s</i> of its own line <i>f</i>(<i>x</i>) = <i>s</i> + <i>a x</i>
-    modulo 101. For each block you have two shares (points on its line), with
-    consecutive <i>x</i>-values. Recover both blocks, then turn the wheels to open the
-    lock.
+    is the secret <i>s</i> of its own line
+  </p>
+  <div class="formula lead">
+    <i>f</i>(<i>x</i>) = <i>s</i> + <i>a x</i> &nbsp;&nbsp;(mod 101)
+  </div>
+  <p class="intro">
+    For each block you have two shares. Recover both blocks, then turn the wheels
+    to open the lock.
   </p>
 
   <table class="shares">
@@ -113,10 +113,8 @@
     </tbody>
   </table>
 
-  <div class="tools">
+  <div class="tools center">
     <button class="tool" id="bRecipe">Show the recipe</button>
-    <button class="tool" id="bSlopes">Show the slopes</button>
-    <button class="tool" id="bNew">New puzzle</button>
   </div>
 
   <div class="hint" id="recipe">
@@ -130,14 +128,10 @@
     </div>
     <div class="mult">If a result is negative, add 101 (or 202).</div>
   </div>
-  <div class="hint" id="slopes">
-    Block 1: <i>a</i> = <span id="a1"></span>
-    &nbsp;&nbsp;&nbsp; Block 2: <i>a</i> = <span id="a2"></span>
-  </div>
 
   <div class="lockwrap" id="lock">
     <div class="shackle">
-      <svg viewBox="0 0 130 55" aria-hidden="true">
+      <svg viewBox="0 -9 130 64" aria-hidden="true">
         <path d="M22 55 V30 A43 26 0 0 1 108 30 V55" fill="none"
               stroke="#9a9a9a" stroke-width="12" stroke-linecap="butt"/>
         <path d="M22 55 V30 A43 26 0 0 1 108 30 V55" fill="none"
@@ -145,16 +139,13 @@
       </svg>
     </div>
     <div class="body" id="wheels"></div>
-    <div class="arrows" id="ups"></div>
-    <div class="arrows" id="dns"></div>
   </div>
-  <div class="status" id="status">Swipe a wheel, or use the buttons, to set the code.</div>
-</main>
+  <div class="status" id="status">Swipe the wheels up or down to set the code.</div>
 
-<footer>
-  Shamir's secret sharing (A. Shamir, <i>How to share a secret</i>, 1979).
-  A new puzzle is made every time this page loads.
-</footer>
+  <div class="tools bottom">
+    <button class="tool" id="bNew">New puzzle</button>
+  </div>
+</main>
 
 <script>
 (function () {
@@ -165,7 +156,7 @@
 
   function makePuzzle() {
     for (;;) {
-      const x1 = rnd(1, 9);
+      const x1 = rnd(2, 9);
       const a1 = rnd(2, 20);
       let a2 = rnd(2, 20);
       while (a2 === a1) a2 = rnd(2, 20);
@@ -175,7 +166,10 @@
         b.y2 = mod(b.s + b.a * (x1 + 1));
         return b.y1 !== 100 && b.y2 !== 100;
       });
-      if (ok) return { x1, blocks };
+      // Recovering the secret must need at least one reduction modulo 101:
+      // a = y2 - y1 or s = y1 - a x1 must come out negative before reducing.
+      const wraps = blocks.some((b) => b.y2 - b.y1 < 0 || b.y1 - b.a * x1 < 0);
+      if (ok && wraps) return { x1, blocks };
     }
   }
 
@@ -187,8 +181,6 @@
     $("p12").textContent = pt(x1 + 1, puzzle.blocks[0].y2);
     $("p21").textContent = pt(x1, puzzle.blocks[1].y1);
     $("p22").textContent = pt(x1 + 1, puzzle.blocks[1].y2);
-    $("a1").textContent = puzzle.blocks[0].a;
-    $("a2").textContent = puzzle.blocks[1].a;
   }
 
   const code = () => {
@@ -218,13 +210,6 @@
     w.addEventListener("pointercancel", end);
     w.addEventListener("wheel", (e) => { e.preventDefault(); turn(i, e.deltaY > 0 ? 1 : -1); }, { passive: false });
 
-    for (const [box, dir, label] of [["ups", 1, "▲"], ["dns", -1, "▼"]]) {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.setAttribute("aria-label", "Wheel " + (i + 1) + (dir > 0 ? ": next digit" : ": previous digit"));
-      b.addEventListener("click", () => turn(i, dir));
-      document.getElementById(box).appendChild(b);
-    }
   }
 
   // Rolling the wheel up brings the digit below into the window.
@@ -259,16 +244,13 @@
     wheels.forEach((_, i) => draw(i));
     document.getElementById("lock").classList.remove("open");
     const st = document.getElementById("status");
-    st.textContent = "Swipe a wheel, or use the buttons, to set the code.";
+    st.textContent = "Swipe the wheels up or down to set the code.";
     st.className = "status";
-    document.getElementById("slopes").classList.remove("show");
     show();
   }
 
   document.getElementById("bRecipe").addEventListener("click", () =>
     document.getElementById("recipe").classList.toggle("show"));
-  document.getElementById("bSlopes").addEventListener("click", () =>
-    document.getElementById("slopes").classList.toggle("show"));
   document.getElementById("bNew").addEventListener("click", newPuzzle);
 
   newPuzzle();
