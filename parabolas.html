@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shares and curves</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; color: #000;
+    font-family: Helvetica, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 0.8em; padding: 0.6em 1em;
+    background: #23373b; color: #fff; font-size: 1.3em; flex-wrap: wrap; }
+  header .title { font-weight: bold; margin-right: 1em; }
+  button { font: inherit; font-size: 0.9em; padding: 0.3em 0.9em; border-radius: 0.4em;
+    border: 2px solid #fff; background: transparent; color: #fff; cursor: pointer; }
+  button.on { background: #fff; color: #23373b; font-weight: bold; }
+  #msg { padding: 0.5em 1em; font-size: 1.4em; min-height: 1.4em; }
+  #wrap { flex: 1; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #help { padding: 0.3em 1em 0.6em; color: #444; font-size: 1em; }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">Shares and curves</span>
+  <button id="bLine">Line: 2 shares</button>
+  <button id="bPar" class="on">Parabola: 3 shares</button>
+  <button id="bClear">Clear</button>
+</header>
+<div id="msg"></div>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<div id="help">Click to place a share. Drag a share to move it. Double-click a share to remove it.
+  Keys: L line, P parabola, C clear.</div>
+<script>
+(function () {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const msg = document.getElementById('msg');
+  const BLUE = '#1f5aaa', RED = '#c0001a';
+  const X0 = -0.6, X1 = 6.6, Y0 = -3, Y1 = 12;
+  let need = 3;
+  let pts = [];
+  let drag = null;
+
+  function size() {
+    const r = cv.parentElement.getBoundingClientRect();
+    const d = window.devicePixelRatio || 1;
+    cv.width = r.width * d; cv.height = r.height * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    draw();
+  }
+  function W() { return cv.width / (window.devicePixelRatio || 1); }
+  function H() { return cv.height / (window.devicePixelRatio || 1); }
+  function sx(x) { return (x - X0) / (X1 - X0) * W(); }
+  function sy(y) { return H() - (y - Y0) / (Y1 - Y0) * H(); }
+  function wx(px) { return X0 + px / W() * (X1 - X0); }
+  function wy(py) { return Y0 + (H() - py) / H() * (Y1 - Y0); }
+
+  function lagrange(P) {
+    return function (x) {
+      let s = 0;
+      for (let i = 0; i < P.length; i++) {
+        let L = 1;
+        for (let j = 0; j < P.length; j++)
+          if (j !== i) L *= (x - P[j][0]) / (P[i][0] - P[j][0]);
+        s += P[i][1] * L;
+      }
+      return s;
+    };
+  }
+  function coeffs(P) {
+    // coefficients c0 + c1 x + c2 x^2 by evaluating differences
+    const f = lagrange(P);
+    if (P.length === 2) { const c0 = f(0); return [c0, f(1) - c0]; }
+    const c0 = f(0), a = f(1), b = f(-1);
+    return [c0, (a - b) / 2, (a + b) / 2 - c0];
+  }
+  function fmt(v) {
+    const r = Math.round(v * 100) / 100;
+    return (Math.abs(r) < 1e-9 ? 0 : r).toString();
+  }
+  function formula(c) {
+    let s = 'f(x) = ' + fmt(c[0]);
+    const names = ['', 'x', 'x²'];
+    for (let k = 1; k < c.length; k++) {
+      const v = Math.round(c[k] * 100) / 100;
+      if (v === 0) continue;
+      s += (v < 0 ? ' − ' : ' + ') + (Math.abs(v) === 1 ? '' : fmt(Math.abs(v))) + names[k];
+    }
+    return s;
+  }
+
+  function curve(f, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    let first = true;
+    for (let i = 0; i <= 400; i++) {
+      const x = 0 + i / 400 * (X1 - 0);
+      const y = f(x);
+      const py = sy(Math.max(Y0 - 50, Math.min(Y1 + 50, y)));
+      if (first) { ctx.moveTo(sx(x), py); first = false; } else ctx.lineTo(sx(x), py);
+    }
+    ctx.stroke();
+  }
+  function dot(x, y, color, r) {
+    ctx.fillStyle = color; ctx.beginPath();
+    ctx.arc(sx(x), sy(y), r, 0, 2 * Math.PI); ctx.fill();
+  }
+
+  function draw() {
+    const w = W(), h = H();
+    ctx.clearRect(0, 0, w, h);
+    const fs = Math.max(14, Math.round(h / 28));
+    ctx.font = fs + 'px Helvetica, Arial, sans-serif';
+    // grid
+    ctx.strokeStyle = '#e4e4e4'; ctx.lineWidth = 1;
+    for (let x = Math.ceil(X0); x <= X1; x++) { ctx.beginPath(); ctx.moveTo(sx(x), 0); ctx.lineTo(sx(x), h); ctx.stroke(); }
+    for (let y = Math.ceil(Y0); y <= Y1; y++) { ctx.beginPath(); ctx.moveTo(0, sy(y)); ctx.lineTo(w, sy(y)); ctx.stroke(); }
+    // axes
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, sy(0)); ctx.lineTo(w, sy(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx(0), 0); ctx.lineTo(sx(0), h); ctx.stroke();
+    ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let x = 1; x <= 6; x++) ctx.fillText(x, sx(x), sy(0) + 6);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let y = -2; y <= 11; y++) if (y !== 0 && y % 2 === 0) ctx.fillText(y, sx(0) - 8, sy(y));
+
+    const P = pts.slice().sort((a, b) => a[0] - b[0]);
+    const r = Math.max(6, fs * 0.38);
+    if (P.length === need) {
+      const f = lagrange(P);
+      curve(f, BLUE, 4);
+      const s = f(0);
+      dot(0, s, RED, r * 1.2);
+      ctx.fillStyle = RED; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.font = 'bold ' + Math.round(fs * 1.2) + 'px Helvetica, Arial, sans-serif';
+      ctx.fillText('s = ' + fmt(s), sx(0) + 12, sy(s) - 6);
+      msg.innerHTML = 'Exactly one ' + (need === 2 ? 'line' : 'parabola') +
+        ' passes through the ' + need + ' shares: &nbsp;<b>' + formula(coeffs(P)) + '</b>';
+    } else if (P.length === need - 1 && P.length > 0) {
+      for (let s = Math.ceil(Y0); s <= Math.floor(Y1); s++) {
+        const f = lagrange(P.concat([[0, s]]));
+        curve(f, 'rgba(31,90,170,0.45)', 2);
+      }
+      for (let s = Math.ceil(Y0); s <= Math.floor(Y1); s++) dot(0, s, RED, r * 0.75);
+      msg.innerHTML = 'With ' + P.length + ' share' + (P.length > 1 ? 's' : '') +
+        ', every intercept is still possible. Place one more share.';
+    } else if (P.length === 0) {
+      msg.innerHTML = 'Click to place shares. We need ' + need + '.';
+    } else {
+      msg.innerHTML = 'With ' + P.length + ' share, the curve is far from determined. Place more shares.';
+    }
+    ctx.font = fs + 'px Helvetica, Arial, sans-serif';
+    for (const p of P) {
+      dot(p[0], p[1], BLUE, r);
+      ctx.fillStyle = '#000'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText('(' + p[0] + ', ' + fmt(p[1]) + ')', sx(p[0]) + r + 4, sy(p[1]) - 4);
+    }
+  }
+
+  function snap(px, py) {
+    let x = Math.round(wx(px));
+    x = Math.max(1, Math.min(6, x));
+    let y = Math.round(wy(py) * 2) / 2;
+    y = Math.max(Y0, Math.min(Y1, y));
+    return [x, y];
+  }
+  function hit(px, py) {
+    for (let i = 0; i < pts.length; i++) {
+      const dx = sx(pts[i][0]) - px, dy = sy(pts[i][1]) - py;
+      if (dx * dx + dy * dy < 400) return i;
+    }
+    return -1;
+  }
+  function pos(e) { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
+
+  cv.addEventListener('pointerdown', e => {
+    const [px, py] = pos(e);
+    const i = hit(px, py);
+    if (i >= 0) { drag = i; cv.setPointerCapture(e.pointerId); return; }
+    const q = snap(px, py);
+    const same = pts.findIndex(p => p[0] === q[0]);
+    if (same >= 0) { pts[same] = q; drag = same; cv.setPointerCapture(e.pointerId); }
+    else if (pts.length < need) { pts.push(q); drag = pts.length - 1; cv.setPointerCapture(e.pointerId); }
+    else { msg.innerHTML = 'Already ' + need + ' shares. Drag one, or press Clear.'; return; }
+    draw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (drag === null) return;
+    const [px, py] = pos(e);
+    const q = snap(px, py);
+    if (pts.some((p, k) => k !== drag && p[0] === q[0])) q[0] = pts[drag][0];
+    pts[drag] = q; draw();
+  });
+  cv.addEventListener('pointerup', () => { drag = null; });
+  cv.addEventListener('dblclick', e => {
+    const [px, py] = pos(e);
+    const i = hit(px, py);
+    if (i >= 0) { pts.splice(i, 1); draw(); }
+  });
+
+  function setMode(n) {
+    need = n;
+    document.getElementById('bLine').classList.toggle('on', n === 2);
+    document.getElementById('bPar').classList.toggle('on', n === 3);
+    if (pts.length > need) pts = pts.slice(0, need);
+    draw();
+  }
+  document.getElementById('bLine').onclick = () => setMode(2);
+  document.getElementById('bPar').onclick = () => setMode(3);
+  document.getElementById('bClear').onclick = () => { pts = []; draw(); };
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'l') setMode(2);
+    else if (k === 'p') setMode(3);
+    else if (k === 'c') { pts = []; draw(); }
+  });
+  window.addEventListener('resize', size);
+  size();
+})();
+</script>
+</body>
+</html>
