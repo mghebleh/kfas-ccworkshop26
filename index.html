@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open the lock: Shamir's secret sharing</title>
+<style>
+  :root {
+    --blue: #003bae;
+    --ink: #111;
+    --card: #fff8d6;
+    --line: #c9c2a0;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; color: var(--ink); background: #f4f5f7;
+    font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.45;
+  }
+  header { background: var(--blue); color: #fff; padding: 0.7em 1em; }
+  header h1 { margin: 0; font-size: 1.35em; }
+  header p { margin: 0.15em 0 0; font-size: 0.8em; opacity: 0.85; }
+  main { max-width: 46em; margin: 0 auto; padding: 1em; }
+  .intro { margin: 0.2em 0 1em; }
+  .cards { display: flex; gap: 0.8em; flex-wrap: wrap; }
+  .card {
+    flex: 1 1 12em; background: var(--card); border: 2px solid #333;
+    border-radius: 0.6em; padding: 0.6em 0.9em;
+  }
+  .card h2 { margin: 0 0 0.3em; font-size: 1.25em; }
+  .card .row { font-size: 1.15em; }
+  .num { font-family: inherit; font-style: italic; }
+  .tools { margin: 1em 0 0.4em; display: flex; gap: 0.5em; flex-wrap: wrap; }
+  button.tool {
+    font: inherit; font-size: 0.9em; padding: 0.35em 0.9em; border-radius: 0.4em;
+    border: 2px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer;
+  }
+  button.tool:active { background: #e8eefb; }
+  .hint {
+    display: none; background: #fff; border-left: 4px solid var(--blue);
+    padding: 0.5em 0.9em; margin: 0.5em 0;
+  }
+  .hint.show { display: block; }
+  .formula { text-align: center; font-size: 1.1em; margin: 0.4em 0; }
+  .mult { font-size: 0.9em; color: #333; }
+
+  /* ---------- the lock ---------- */
+  .lockwrap { display: flex; flex-direction: column; align-items: center; margin: 1.6em 0 0.6em; }
+  .shackle {
+    width: 13em; height: 5.5em; position: relative; z-index: 0;
+    transition: transform 0.6s cubic-bezier(.3,1.6,.5,1);
+  }
+  .shackle svg { width: 100%; height: 100%; display: block; }
+  .open .shackle { transform: translateY(-1.8em); }
+  .body {
+    position: relative; z-index: 1; margin-top: -0.6em;
+    background: linear-gradient(#3a3a3a, #111 60%, #000);
+    border-radius: 1em; padding: 0.9em 1em 1em;
+    box-shadow: 0 0.4em 1em rgba(0,0,0,0.35);
+    display: flex; gap: 0.5em; touch-action: none;
+  }
+  .wheel {
+    width: 3.3em; height: 8.4em; border-radius: 0.45em; overflow: hidden;
+    position: relative; cursor: ns-resize; user-select: none; -webkit-user-select: none;
+    border: 0.18em solid #000;
+    background: linear-gradient(#141414 0%, #6d6d6d 14%, #c9c9c9 32%, #fafafa 50%,
+                                #c9c9c9 68%, #6d6d6d 86%, #141414 100%);
+    font-family: "Helvetica Neue", Arial, sans-serif; font-weight: 700;
+  }
+  .wheel .d {
+    position: absolute; left: 0; right: 0; text-align: center; color: #1a1a1a;
+    transition: top 0.18s ease-out, transform 0.18s ease-out, opacity 0.18s;
+  }
+  .wheel .mid { font-size: 2.3em; top: 0.95em; line-height: 1.4em; }
+  .wheel .up  { font-size: 2.3em; top: -0.18em; line-height: 1.4em; transform: scaleY(0.62); opacity: 0.75; }
+  .wheel .dn  { font-size: 2.3em; top: 2.1em; line-height: 1.4em; transform: scaleY(0.62); opacity: 0.75; }
+  .wheel::before, .wheel::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 0.12em; background: rgba(0,0,0,0.55);
+  }
+  .wheel::before { top: 2.75em; }
+  .wheel::after { top: 5.55em; }
+  .arrows { display: flex; gap: 0.5em; margin-top: 0.4em; }
+  .arrows button {
+    width: 3.3em; font-size: 1em; padding: 0.15em 0; border-radius: 0.35em;
+    border: 1px solid #999; background: #fff; cursor: pointer;
+  }
+  .status { text-align: center; font-size: 1.15em; min-height: 1.6em; margin-top: 0.6em; }
+  .status.ok { color: #0a7a2a; font-weight: bold; }
+  footer { max-width: 46em; margin: 0 auto; padding: 0 1em 2em; font-size: 0.8em; color: #555; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Open the lock</h1>
+  <p>Secrets of Messages: Coding Theory and Cryptography</p>
+</header>
+
+<main>
+  <p class="intro">
+    The lock has a four-digit code, split into two blocks of two digits. Each block
+    is the secret <i>s</i> of its own line <i>f</i>(<i>x</i>) = <i>s</i> + <i>a x</i>
+    modulo 101. You hold two cards, with consecutive <i>x</i>-values. Recover both
+    blocks, then turn the wheels.
+  </p>
+
+  <div class="cards">
+    <div class="card">
+      <h2>Card <i>x</i> = <span id="x1"></span></h2>
+      <div class="row">block 1: <i>y</i> = <span id="y11"></span></div>
+      <div class="row">block 2: <i>y</i> = <span id="y21"></span></div>
+    </div>
+    <div class="card">
+      <h2>Card <i>x</i> = <span id="x2"></span></h2>
+      <div class="row">block 1: <i>y</i> = <span id="y12"></span></div>
+      <div class="row">block 2: <i>y</i> = <span id="y22"></span></div>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button class="tool" id="bRecipe">Show the recipe</button>
+    <button class="tool" id="bSlopes">Show the slopes</button>
+    <button class="tool" id="bNew">New puzzle</button>
+  </div>
+
+  <div class="hint" id="recipe">
+    For shares (<i>x</i><sub>1</sub>, <i>y</i><sub>1</sub>) and
+    (<i>x</i><sub>1</sub> + 1, <i>y</i><sub>2</sub>):
+    <div class="formula">
+      <i>a</i> &equiv; <i>y</i><sub>2</sub> &minus; <i>y</i><sub>1</sub>
+      &nbsp;&nbsp;&nbsp;&nbsp;
+      <i>s</i> &equiv; <i>y</i><sub>1</sub> &minus; <i>a x</i><sub>1</sub>
+      &nbsp;&nbsp;(mod 101)
+    </div>
+    <div class="mult">Multiples of 101: 101, 202, 303, 404, 505, 606, 707, 808, 909</div>
+  </div>
+  <div class="hint" id="slopes">
+    Block 1: <i>a</i> = <span id="a1"></span>
+    &nbsp;&nbsp;&nbsp; Block 2: <i>a</i> = <span id="a2"></span>
+  </div>
+
+  <div class="lockwrap" id="lock">
+    <div class="shackle">
+      <svg viewBox="0 0 130 55" aria-hidden="true">
+        <path d="M22 55 V30 A43 26 0 0 1 108 30 V55" fill="none"
+              stroke="#9a9a9a" stroke-width="12" stroke-linecap="butt"/>
+        <path d="M22 55 V30 A43 26 0 0 1 108 30 V55" fill="none"
+              stroke="#d8d8d8" stroke-width="4" stroke-linecap="butt"/>
+      </svg>
+    </div>
+    <div class="body" id="wheels"></div>
+    <div class="arrows" id="ups"></div>
+    <div class="arrows" id="dns"></div>
+  </div>
+  <div class="status" id="status">Swipe a wheel, or use the buttons, to set the code.</div>
+</main>
+
+<footer>
+  Shamir's secret sharing (A. Shamir, <i>How to share a secret</i>, 1979).
+  A new puzzle is made every time this page loads.
+</footer>
+
+<script>
+(function () {
+  const P = 101;
+  const mod = (n) => ((n % P) + P) % P;
+  const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+  let puzzle, digits = [0, 0, 0, 0];
+
+  function makePuzzle() {
+    for (;;) {
+      const x1 = rnd(1, 9);
+      const blocks = [0, 1].map(() => ({ s: rnd(0, 99), a: rnd(1, 100) }));
+      const ok = blocks.every((b) => {
+        b.y1 = mod(b.s + b.a * x1);
+        b.y2 = mod(b.s + b.a * (x1 + 1));
+        return b.y1 !== 100 && b.y2 !== 100;
+      });
+      if (ok) return { x1, blocks };
+    }
+  }
+
+  function show() {
+    const $ = (id) => document.getElementById(id);
+    $("x1").textContent = puzzle.x1;
+    $("x2").textContent = puzzle.x1 + 1;
+    $("y11").textContent = puzzle.blocks[0].y1;
+    $("y12").textContent = puzzle.blocks[0].y2;
+    $("y21").textContent = puzzle.blocks[1].y1;
+    $("y22").textContent = puzzle.blocks[1].y2;
+    $("a1").textContent = puzzle.blocks[0].a;
+    $("a2").textContent = puzzle.blocks[1].a;
+  }
+
+  const code = () => {
+    const pad = (n) => String(n).padStart(2, "0");
+    return (pad(puzzle.blocks[0].s) + pad(puzzle.blocks[1].s)).split("").map(Number);
+  };
+
+  // ---------- wheels ----------
+  const wheelBox = document.getElementById("wheels");
+  const wheels = [];
+  for (let i = 0; i < 4; i++) {
+    const w = document.createElement("div");
+    w.className = "wheel";
+    w.innerHTML = '<div class="d up"></div><div class="d mid"></div><div class="d dn"></div>';
+    wheelBox.appendChild(w);
+    wheels.push(w);
+    let y0 = null;
+    w.addEventListener("pointerdown", (e) => { y0 = e.clientY; w.setPointerCapture(e.pointerId); });
+    w.addEventListener("pointermove", (e) => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0;
+      const step = w.clientHeight / 5;
+      if (Math.abs(dy) > step) { turn(i, dy > 0 ? -1 : 1); y0 = e.clientY; }
+    });
+    const end = () => { y0 = null; };
+    w.addEventListener("pointerup", end);
+    w.addEventListener("pointercancel", end);
+    w.addEventListener("wheel", (e) => { e.preventDefault(); turn(i, e.deltaY > 0 ? 1 : -1); }, { passive: false });
+
+    for (const [box, dir, label] of [["ups", 1, "▲"], ["dns", -1, "▼"]]) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.setAttribute("aria-label", "Wheel " + (i + 1) + (dir > 0 ? ": next digit" : ": previous digit"));
+      b.addEventListener("click", () => turn(i, dir));
+      document.getElementById(box).appendChild(b);
+    }
+  }
+
+  // Rolling the wheel up brings the digit below into the window.
+  function turn(i, dir) {
+    if (document.getElementById("lock").classList.contains("open")) return;
+    digits[i] = (digits[i] + dir + 10) % 10;
+    draw(i);
+    check();
+  }
+
+  function draw(i) {
+    const d = digits[i];
+    const w = wheels[i];
+    w.querySelector(".up").textContent = (d + 9) % 10;
+    w.querySelector(".mid").textContent = d;
+    w.querySelector(".dn").textContent = (d + 1) % 10;
+  }
+
+  function check() {
+    const want = code();
+    const st = document.getElementById("status");
+    if (digits.every((d, k) => d === want[k])) {
+      document.getElementById("lock").classList.add("open");
+      st.textContent = "Unlocked! The code is " + want.join("") + ".";
+      st.className = "status ok";
+    }
+  }
+
+  function newPuzzle() {
+    puzzle = makePuzzle();
+    digits = [0, 0, 0, 0];
+    wheels.forEach((_, i) => draw(i));
+    document.getElementById("lock").classList.remove("open");
+    const st = document.getElementById("status");
+    st.textContent = "Swipe a wheel, or use the buttons, to set the code.";
+    st.className = "status";
+    document.getElementById("slopes").classList.remove("show");
+    show();
+  }
+
+  document.getElementById("bRecipe").addEventListener("click", () =>
+    document.getElementById("recipe").classList.toggle("show"));
+  document.getElementById("bSlopes").addEventListener("click", () =>
+    document.getElementById("slopes").classList.toggle("show"));
+  document.getElementById("bNew").addEventListener("click", newPuzzle);
+
+  newPuzzle();
+})();
+</script>
+</body>
+</html>
